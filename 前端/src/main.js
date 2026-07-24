@@ -2,17 +2,17 @@ const MAPBOX_TOKEN = "pk.eyJ1IjoiZGVkZWtha2EiLCJhIjoiY2xpaTdhdjUyMW4yYjNmcWZ1a2N
 
 const numericColumns = new Set([
   "lat", "lon", "elevation", "U(m/s)", "V(m/s)", "TEMP(K)", "RH(%)", "PSFC(Pa)",
-  "PM2.5_station(ug/m3)", "PM2.5_satellite(ug/m3)",
-  "PM2.5_diff(ug/m3)", "pred_ensemble", "pred_xgboost",
+  "PM2.5_station(微克每立方米)", "PM2.5_satellite(微克每立方米)",
+  "PM2.5_diff(微克每立方米)", "pred_ensemble", "pred_xgboost",
   "pred_lightgbm", "pred_random_forest", "pred_deep_learning", "PM2.5"
 ]);
 
 const modelMeta = {
-  pred_ensemble: ["Ensemble", "#4285f4"],
+  pred_ensemble: ["集成模型", "#4285f4"],
   pred_xgboost: ["XGBoost", "#db4437"],
   pred_lightgbm: ["LightGBM", "#0f9d58"],
-  pred_random_forest: ["Random Forest", "#f4a000"],
-  pred_deep_learning: ["Deep Learning", "#ab47bc"]
+  pred_random_forest: ["随机森林", "#f4a000"],
+  pred_deep_learning: ["深度学习", "#ab47bc"]
 };
 
 let predictionData = [];
@@ -70,14 +70,14 @@ function initSidebar() {
   const content = document.querySelector(".main-content");
   const toggle = document.createElement("button");
   toggle.className = "sidebar-toggle";
-  toggle.title = "Collapse sidebar";
+  toggle.title = "收起侧边栏";
   toggle.innerHTML = '<i class="fas fa-chevron-left"></i>';
   sidebar.append(toggle);
 
   toggle.addEventListener("click", () => {
     const collapsed = sidebar.classList.toggle("collapsed");
     content.classList.toggle("expanded", collapsed);
-    toggle.title = collapsed ? "Expand sidebar" : "Collapse sidebar";
+    toggle.title = collapsed ? "展开侧边栏" : "收起侧边栏";
     toggle.innerHTML = `<i class="fas fa-chevron-${collapsed ? "right" : "left"}"></i>`;
   });
 }
@@ -86,7 +86,7 @@ function initFullscreen() {
   document.querySelectorAll(".analysis-card").forEach((card) => {
     const button = document.createElement("button");
     button.className = "fullscreen-button";
-    button.title = "View fullscreen";
+    button.title = "全屏查看";
     button.innerHTML = '<i class="fas fa-expand"></i>';
     card.append(button);
 
@@ -143,7 +143,7 @@ async function loadPredictionData() {
     const dates = predictionData.map((row) => row.date).filter(Boolean).sort();
 
     document.querySelector("#station-select").innerHTML = stationIds
-      .map((id) => `<option value="${id}">Station ${id}</option>`)
+      .map((id) => `<option value="${id}">站点 ${id}</option>`)
       .join("");
 
     const startInput = document.querySelector("#start-date");
@@ -157,7 +157,7 @@ async function loadPredictionData() {
     status.textContent = "";
     updatePredictionChart();
   } catch (error) {
-    showError(status, `Failed to load prediction data: ${error.message}`);
+    showError(status, `预测数据加载失败：${error.message}`);
   }
 }
 
@@ -169,7 +169,7 @@ function updatePredictionChart() {
   const status = document.querySelector("#prediction-status");
 
   if (startDate > endDate) {
-    showError(status, "The start date cannot be later than the end date.");
+    showError(status, "开始日期不能晚于结束日期。");
     return;
   }
 
@@ -178,16 +178,16 @@ function updatePredictionChart() {
     .sort((a, b) => a.date.localeCompare(b.date));
 
   if (!rows.length) {
-    showError(status, "No data is available for the selected filters.");
+    showError(status, "当前条件下没有可展示的数据。");
     return;
   }
 
   status.classList.remove("error");
-  status.textContent = `Showing ${rows.length.toLocaleString()} records`;
+  status.textContent = `已显示 ${rows.length.toLocaleString()} 条记录`;
 
   const datasets = [{
-    label: "PM2.5 Difference",
-    data: rows.map((row) => row["PM2.5_diff(ug/m3)"]),
+    label: "PM2.5 差异",
+    data: rows.map((row) => row["PM2.5_diff(微克每立方米)"]),
     borderColor: "#ff6384",
     backgroundColor: "rgba(255, 99, 132, 0.1)"
   }];
@@ -219,7 +219,7 @@ function updatePredictionChart() {
       animation: false,
       interaction: { mode: "index", intersect: false },
       plugins: {
-        title: { display: true, text: `Station ${stationId} PM2.5 Prediction Comparison` },
+        title: { display: true, text: `站点 ${stationId} PM2.5 预测结果对比` },
         legend: { position: "top", labels: { usePointStyle: true, pointStyle: "circle" } },
         tooltip: {
           callbacks: {
@@ -228,8 +228,8 @@ function updatePredictionChart() {
         }
       },
       scales: {
-        x: { title: { display: true, text: "Date" }, ticks: { maxTicksLimit: 14 }, grid: { display: false } },
-        y: { title: { display: true, text: "PM2.5 Difference (μg/m³)" } }
+        x: { title: { display: true, text: "日期" }, ticks: { maxTicksLimit: 14 }, grid: { display: false } },
+        y: { title: { display: true, text: "PM2.5 差异 (μg/m³)" } }
       }
     }
   });
@@ -239,10 +239,10 @@ async function loadMap() {
   if (mapLoading) return;
   mapLoading = true;
   const status = document.querySelector("#map-status");
-  status.textContent = "Loading the map and spatial data…";
+  status.textContent = "正在加载地图和空间数据…";
 
   try {
-    if (!window.mapboxgl) throw new Error("Mapbox GL failed to load");
+    if (!window.mapboxgl) throw new Error("Mapbox GL 未能加载");
 
     mapboxgl.accessToken = MAPBOX_TOKEN;
     map = new mapboxgl.Map({
@@ -267,7 +267,7 @@ async function loadMap() {
     addSpatialLayers(grid, pm25Rows, stations);
     status.textContent = "";
   } catch (error) {
-    showError(status, `Failed to load spatial data: ${error.message}`);
+    showError(status, `空间数据加载失败：${error.message}`);
     mapLoading = false;
   }
 }
@@ -340,7 +340,7 @@ function addSpatialLayers(grid, pm25Rows, stations) {
     id: "station-labels",
     type: "symbol",
     source: "stations",
-    layout: { "text-field": ["get", "station_name"], "text-size": 11, "text-offset": [0, 1.3] },
+    layout: { "text-field": ["get", "station_id"], "text-size": 11, "text-offset": [0, 1.3] },
     paint: { "text-color": "#263238", "text-halo-color": "#fff", "text-halo-width": 1 }
   });
 
@@ -365,15 +365,15 @@ function addSpatialLayers(grid, pm25Rows, stations) {
 function showStation(station) {
   const fields = {
     "station-id": station.id,
-    "station-name": station.station_name,
+    "station-name": station.station_id,
     "station-wind-u": unit(station["U(m/s)"], "m/s"),
     "station-wind-v": unit(station["V(m/s)"], "m/s"),
     "station-temp": unit(station["TEMP(K)"], "K", 1),
     "station-rh": unit(station["RH(%)"], "%", 1),
     "station-psfc": unit(station["PSFC(Pa)"], "Pa", 0),
-    "station-pm25-value": unit(station["PM2.5_station(ug/m3)"], "μg/m³"),
-    "satellite-pm25": unit(station["PM2.5_satellite(ug/m3)"], "μg/m³"),
-    "pm25-diff": unit(station["PM2.5_diff(ug/m3)"], "μg/m³"),
+    "station-pm25-value": unit(station["PM2.5_station(微克每立方米)"], "μg/m³"),
+    "satellite-pm25": unit(station["PM2.5_satellite(微克每立方米)"], "μg/m³"),
+    "pm25-diff": unit(station["PM2.5_diff(微克每立方米)"], "μg/m³"),
     "pred-ensemble": unit(station.pred_ensemble, "μg/m³"),
     "pred-xgboost": unit(station.pred_xgboost, "μg/m³"),
     "pred-lightgbm": unit(station.pred_lightgbm, "μg/m³"),
@@ -414,7 +414,7 @@ async function fetchJson(url) {
 function once(target, eventName) {
   return new Promise((resolve, reject) => {
     target.once(eventName, resolve);
-    target.once("error", (event) => reject(new Error(event.error?.message || "The map service is unavailable")));
+    target.once("error", (event) => reject(new Error(event.error?.message || "地图服务不可用")));
   });
 }
 

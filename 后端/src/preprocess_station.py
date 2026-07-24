@@ -22,27 +22,27 @@ def process_file(file_path, station_info):
 
     merged = data.merge(station_info, on=["lat", "lon"], how="inner")
     if merged.empty:
-        print(f"Skipping file with no Shanghai station records: {file_path.name}")
+        print(f"跳过无上海站点记录的文件：{file_path.name}")
         return False
 
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     output_path = OUTPUT_DIR / f"chinavis_shanghai_{match.group(1)}.csv"
     merged.to_csv(output_path, index=False)
-    print(f"Wrote {len(merged)} station records: {output_path}")
+    print(f"已输出 {len(merged)} 条站点记录：{output_path}")
     return True
 
 
 def main():
     if not RAW_DIR.exists():
-        raise FileNotFoundError(f"Raw station-data directory does not exist: {RAW_DIR}")
+        raise FileNotFoundError(f"原始站点数据目录不存在：{RAW_DIR}")
 
     station_info = pd.read_excel(STATION_INFO_PATH)
     files = sorted(RAW_DIR.rglob("CN-Reanalysis-daily-*.csv"))
     if not files:
-        raise FileNotFoundError(f"No station CSV files found: {RAW_DIR}")
+        raise FileNotFoundError(f"未找到站点 CSV：{RAW_DIR}")
 
     completed = sum(process_file(file_path, station_info) for file_path in files)
-    print(f"Station preprocessing complete: generated results for {completed}/{len(files)} files.")
+    print(f"站点预处理完成：{completed}/{len(files)} 个文件生成结果。")
 
 
 if __name__ == "__main__":

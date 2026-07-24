@@ -10,14 +10,14 @@ from mpl_toolkits.mplot3d.art3d import Poly3DCollection
 from plotly.subplots import make_subplots
 from statsmodels.tsa.seasonal import seasonal_decompose
 
-# Global paths
+# 全局设置
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 OUTPUT_DIR = BACKEND_DIR / "results" / "frontend" / "visualizations"
 METRICS_DIR = BACKEND_DIR / "results" / "metrics"
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 METRICS_DIR.mkdir(parents=True, exist_ok=True)
 
-# Plot style
+# 图形样式设置
 plt.style.use('seaborn-v0_8')
 sns.set_palette("husl")
 plt.rcParams['font.family'] = 'Arial'
@@ -25,7 +25,7 @@ plt.rcParams['axes.unicode_minus'] = False
 
 def load_and_preprocess_data(file_path):
     """
-    Load and preprocess the prediction data.
+    加载并预处理数据
     """
     df = pd.read_csv(file_path)
     df['date'] = pd.to_datetime(df['date'])
@@ -33,29 +33,29 @@ def load_and_preprocess_data(file_path):
     df['month'] = df['date'].dt.month
     df['season'] = df['month'].apply(lambda x: 'Spring' if 3<=x<=5 else 'Summer' if 6<=x<=8 else 'Fall' if 9<=x<=11 else 'Winter')
     df = df.rename(columns={
-        'PM2.5_station(ug/m3)': 'PM2.5_station(µg/m³)',
-        'PM2.5_satellite(ug/m3)': 'PM2.5_satellite(µg/m³)',
-        'PM2.5_diff(ug/m3)': 'PM2.5_diff(µg/m³)',
+        'PM2.5_station(微克每立方米)': 'PM2.5_station(µg/m³)',
+        'PM2.5_satellite(微克每立方米)': 'PM2.5_satellite(µg/m³)',
+        'PM2.5_diff(微克每立方米)': 'PM2.5_diff(µg/m³)',
         'elevation': 'elevation(m)'
     })
     return df
 
 def generate_basic_statistics(df, output_dir):
     """
-    Generate descriptive statistics, excluding longitude, latitude, date, and ID.
+    生成基本统计信息，排除lon、lat、date和id列
     """
-    # Select the variables included in the statistics.
+    # 定义需要统计的列
     numeric_cols = ['U(m/s)', 'V(m/s)', 'TEMP(K)', 'RH(%)', 'PSFC(Pa)', 'elevation(m)', 
                    'PM2.5_station(µg/m³)', 'PM2.5_satellite(µg/m³)', 'PM2.5_diff(µg/m³)',
                    'pred_ensemble', 'pred_xgboost', 'pred_lightgbm', 'pred_random_forest', 'pred_deep_learning']
     
-    # Calculate descriptive statistics.
+    # 计算统计信息
     stats_df = df[numeric_cols].describe().transpose()
     
-    # Record the sample count.
+    # 添加样本数
     stats_df['count'] = df[numeric_cols].count()
     
-    # Save the statistics as CSV.
+    # 保存到CSV文件
     stats_df.to_csv(os.path.join(output_dir, "basic_statistics.csv"))
     (Path(output_dir) / "sample_count.txt").write_text(
         f"{len(df):,} total samples\n",
@@ -66,19 +66,19 @@ def generate_basic_statistics(df, output_dir):
 
 def plot_univariate_distributions(df, output_dir):
     """
-    Plot univariate distributions with a muted palette and compact layout.
+    绘制单变量分布图，使用莫兰迪色系和更美观的布局
     """
-    # Use a darker muted palette.
+    # 定义更深的莫兰迪色系
     morandi_palette = [
         '#788C99', '#5AB2C6', '#7BAF94', '#E59D8F', '#9B789B', 
         '#D37B7B', '#EBA954', '#86A9A6', '#C3B4AD', '#808080'
     ]
     
-    # Define the numeric variables.
+    # 数值列定义
     numeric_cols = ['U(m/s)', 'V(m/s)', 'TEMP(K)', 'RH(%)', 'PSFC(Pa)','elevation(m)', 
                    'PM2.5_station(µg/m³)', 'PM2.5_satellite(µg/m³)', 'PM2.5_diff(µg/m³)']
     
-    # Create the subplot grid.
+    # 创建子图
     fig = make_subplots(
         rows=3, cols=3,
         subplot_titles=numeric_cols,
@@ -86,15 +86,15 @@ def plot_univariate_distributions(df, output_dir):
         horizontal_spacing=0.1
     )
 
-    # Add one distribution per variable.
+    # 为每个变量添加分布
     for i, col in enumerate(numeric_cols):
         row = (i // 3) + 1
         col_num = (i % 3) + 1
         
-        # Calculate histogram bins and counts.
+        # 计算直方图数据
         hist = np.histogram(df[col], bins=30, density=True)
         
-        # Add the histogram.
+        # 添加直方图
         fig.add_trace(go.Bar(
             x=hist[1][:-1],
             y=hist[0],
@@ -104,7 +104,7 @@ def plot_univariate_distributions(df, output_dir):
             showlegend=False
         ), row=row, col=col_num)
         
-        # Calculate and draw the mean.
+        # 计算并添加均值线
         mean_val = df[col].mean()
         fig.add_shape(
             type="line",
@@ -120,7 +120,7 @@ def plot_univariate_distributions(df, output_dir):
             row=row, col=col_num
         )
         
-        # Calculate and draw the median.
+        # 计算并添加中位数线
         median_val = df[col].median()
         fig.add_shape(
             type="line",
@@ -136,7 +136,7 @@ def plot_univariate_distributions(df, output_dir):
             row=row, col=col_num
         )
         
-        # Set the x-axis range for this subplot.
+        # 更新每个子图的x轴范围
         fig.update_xaxes(
             range=[df[col].min() - 0.1 * (df[col].max() - df[col].min()),
                   df[col].max() + 0.1 * (df[col].max() - df[col].min())],
@@ -155,7 +155,7 @@ def plot_univariate_distributions(df, output_dir):
             row=row, col=col_num
         )
         
-        # Configure the y-axis for this subplot.
+        # 更新每个子图的y轴
         fig.update_yaxes(
             title_text="Density",
             titlefont=dict(
@@ -172,7 +172,7 @@ def plot_univariate_distributions(df, output_dir):
             row=row, col=col_num
         )
 
-    # Configure the shared layout.
+    # 更新布局
     fig.update_layout(
         title=dict(
             text="Distribution of Numeric Variables",
@@ -191,42 +191,42 @@ def plot_univariate_distributions(df, output_dir):
         showlegend=False
     )
 
-    # Add grid lines.
+    # 添加网格线
     for i in range(1, 10):
         fig.update_xaxes(showgrid=True, gridwidth=1, gridcolor='lightgray', row=(i-1)//3 + 1, col=(i-1)%3 + 1)
         fig.update_yaxes(showgrid=True, gridwidth=1, gridcolor='lightgray', row=(i-1)//3 + 1, col=(i-1)%3 + 1)
 
-    # Save the interactive chart as HTML.
+    # 保存为HTML文件
     fig.write_html(os.path.join(output_dir, "1_numeric_distributions.html"))
     
     print(f"Univariate distribution plots saved to: {output_dir}")
 
 def plot_time_series_analysis(df, output_dir):
     """
-    Plot interactive monthly PM2.5 trends by year.
+    绘制时间序列分析图，保持原有样式并添加交互功能
     """
-    # Define the muted color palette.
+    # 定义莫兰迪色系
     morandi_palette = [
         '#A3C1E8', '#D8C0E8', '#B5E8D8', '#5A9BD5',
         '#F2E8A3', '#F8D5D5', '#D5E8C3', '#E8D5F8', '#F8D5E8'
     ]
 
-    # Calculate monthly mean PM2.5 values by year.
+    # 按年份和月份计算PM2.5平均值
     monthly_pm25 = df.groupby(['year', 'month'])['PM2.5_station(µg/m³)'].mean().reset_index()
 
-    # Create the Plotly figure.
+    # 创建Plotly图表
     fig = go.Figure()
 
-    # Assign marker symbols to years.
+    # 定义不同年份的散点标志
     markers = ['circle', 'square', 'diamond', 'triangle-up', 'triangle-down', 'triangle-left', 'triangle-right']
 
-    # Add one line for each year.
+    # 为每一年添加一条线
     for idx, year in enumerate(monthly_pm25['year'].unique()):
         subset = monthly_pm25[monthly_pm25['year'] == year]
         color = morandi_palette[idx % len(morandi_palette)]
         marker = markers[idx % len(markers)]
 
-        # Add an area trace.
+        # 添加面积图
         fig.add_trace(go.Scatter(
             x=subset['month'],
             y=subset['PM2.5_station(µg/m³)'],
@@ -250,7 +250,7 @@ def plot_time_series_analysis(df, output_dir):
             opacity=0.4
         ))
     
-    # Configure the layout.
+    # 更新布局
     fig.update_layout(
         title=dict(
             text="Monthly PM2.5 Trends by Year",
@@ -311,11 +311,11 @@ def plot_time_series_analysis(df, output_dir):
         hovermode="x unified"
     )
 
-    # Add grid lines.
+    # 添加网格线
     fig.update_xaxes(showgrid=True, gridwidth=1, gridcolor='lightgray')
     fig.update_yaxes(showgrid=True, gridwidth=1, gridcolor='lightgray')
 
-    # Calculate and add quarterly mean lines.
+    # 计算并添加季度平均值线
     quarter_months = {
         'Q1': [1, 2, 3],
         'Q2': [4, 5, 6],
@@ -332,7 +332,7 @@ def plot_time_series_analysis(df, output_dir):
             start_month = months[0]
             end_month = months[-1]
 
-            # Add a quarter separator.
+            # 添加季度分隔线
             fig.add_shape(
                 type="line",
                 x0=start_month-0.5,
@@ -346,7 +346,7 @@ def plot_time_series_analysis(df, output_dir):
                 )
             )
 
-            # Add the quarterly mean.
+            # 添加季度平均值线
             fig.add_shape(
                 type="line",
                 x0=start_month - 0.5,
@@ -360,31 +360,31 @@ def plot_time_series_analysis(df, output_dir):
                 )
             )
 
-    # Save the interactive chart as HTML.
+    # 保存为HTML文件
     fig.write_html(os.path.join(output_dir, "2_monthly_pm25_trend.html"))
     
     print(f"Time series analysis plots saved to: {output_dir}")
 
 def plot_correlation_analysis(df, output_dir):
     """
-    Plot an interactive correlation heatmap.
+    绘制相关性热力图，保持原有样式并添加交互功能
     """
-    # Select numeric variables for the analysis.
+    # 指定需要分析的数值列
     numeric_cols = ['U(m/s)', 'V(m/s)', 'TEMP(K)', 'RH(%)', 'PSFC(Pa)', 'elevation(m)',
                     'PM2.5_satellite(µg/m³)', 'PM2.5_diff(µg/m³)']
 
-    # Calculate the correlation matrix.
+    # 计算相关性矩阵
     corr_matrix = df[numeric_cols].corr()
 
-    # Create a Plotly heatmap with a diverging color scale.
+    # 创建Plotly热力图，使用与seaborn相同的配色方案
     fig = go.Figure(data=go.Heatmap(
         z=corr_matrix.values,
         x=corr_matrix.columns,
         y=corr_matrix.columns,
         colorscale=[
-            [0, 'rgb(0,0,255)'],  # Blue
-            [0.5, 'rgb(255,255,255)'],  # White
-            [1, 'rgb(255,0,0)']  # Red
+            [0, 'rgb(0,0,255)'],  # 蓝色
+            [0.5, 'rgb(255,255,255)'],  # 白色
+            [1, 'rgb(255,0,0)']  # 红色
         ],
         zmin=-1,
         zmax=1,
@@ -398,7 +398,7 @@ def plot_correlation_analysis(df, output_dir):
         hoverongaps=False
     ))
 
-    # Configure the layout.
+    # 更新布局，保持原有样式
     fig.update_layout(
         title=dict(
             text="Correlation Heatmap of Numeric Variables",
@@ -434,26 +434,26 @@ def plot_correlation_analysis(df, output_dir):
         plot_bgcolor='white'
     )
 
-    # Add grid lines.
+    # 添加网格线
     fig.update_xaxes(showgrid=True, gridwidth=1, gridcolor='white')
     fig.update_yaxes(showgrid=True, gridwidth=1, gridcolor='white')
 
-    # Save the interactive chart as HTML.
+    # 保存为HTML文件
     fig.write_html(os.path.join(output_dir, "5_correlation_heatmap.html"))
     
     print(f"Correlation analysis heatmap saved to: {output_dir}")
 
 def plot_model_performance(df, output_dir, metrics_dir):
     """
-    Plot interactive model performance for data from January through June 2013.
+    绘制模型性能分析图，使用2013年1-6月数据，保持原有样式并添加交互功能
     """
-    # Select data from January through June 2013.
+    # 筛选2013年1-6月的数据
     df_filtered = df[(df['date'].dt.year == 2013) & (df['date'].dt.month <= 6)]
     
     pred_cols = ['pred_ensemble', 'pred_xgboost', 'pred_lightgbm', 'pred_random_forest', 'pred_deep_learning']
     model_names = ['Ensemble', 'XGBoost', 'LightGBM', 'Random Forest', 'Deep Learning']
 
-    # Calculate performance metrics.
+    # 计算性能指标
     def calculate_metrics(true, pred):
         mse = np.mean((pred - true)**2)
         rmse = np.sqrt(mse)
@@ -467,28 +467,28 @@ def plot_model_performance(df, output_dir, metrics_dir):
 
     metrics_df = pd.DataFrame(metrics, columns=['MSE', 'RMSE', 'MAE', 'R²'], index=model_names)
     
-    # Report sample and metric summaries.
-    print(f"\nSample count: {len(df_filtered)}")
-    print("\nModel performance metrics:")
+    # 打印样本数和各指标
+    print(f"\n样本数: {len(df_filtered)}")
+    print("\n各模型性能指标:")
     print(metrics_df.round(4))
     
-    # Save the metrics as CSV.
+    # 保存指标到CSV
     metrics_df.round(4).to_csv(os.path.join(metrics_dir, "model_performance_metrics.csv"))
 
-    # Create the polar performance chart.
+    # 创建南丁格尔玫瑰图
     fig = go.Figure()
 
-    # Define the muted color palette.
+    # 定义莫兰迪色系
     morandi_palette = [
         '#A3C1E8', '#D8C0E8', '#B5E8D8', '#5A9BD5',
         '#F2E8A3', '#F8D5D5', '#D5E8C3', '#E8D5F8', '#F8D5E8'
     ]
 
-    # Add one polar bar trace per model.
+    # 为每个模型添加极坐标条形图
     for i, (model, row) in enumerate(metrics_df.iterrows()):
-        # Scale R² for legibility alongside the error metrics.
+        # 对R²进行特殊处理，放大100倍使其更容易观察
         values = row.values.copy()
-        values[3] = values[3] * 100
+        values[3] = values[3] * 100  # R²放大100倍
         
         fig.add_trace(go.Barpolar(
             r=values,
@@ -499,13 +499,13 @@ def plot_model_performance(df, output_dir, metrics_dir):
             marker_line_width=1,
             opacity=0.7,
             hovertemplate="<b>%{theta}</b><br>" +
-                         "Value: %{r:.2f}" +
+                         "值: %{r:.2f}" +
                          ("%" if "%{theta}" == "R²" else "") +
-                         "<br><b>Model:</b> " + model +
+                         "<br><b>模型:</b> " + model +
                          "<extra></extra>"
         ))
 
-    # Configure the layout.
+    # 更新布局
     fig.update_layout(
         title=dict(
             text="Model Performance Metrics (Jan-Jun 2013)<br><sup>R² values are multiplied by 100 for better visualization</sup>",
@@ -552,28 +552,28 @@ def plot_model_performance(df, output_dir, metrics_dir):
         paper_bgcolor='white'
     )
 
-    # Save the interactive chart as HTML.
+    # 保存为HTML文件
     fig.write_html(os.path.join(output_dir, "8_model_performance_radar.html"))
 
     print(f"Model performance plot saved to: {output_dir}")
 
 def plot_weather_conditions_analysis(df, output_dir):
     """
-    Plot how satellite PM2.5, wind, and humidity relate to PM2.5 difference in 2013.
+    绘制天气条件分析图，使用2013年1-12月数据，分析PM2.5_satellite、U(m/s)和RH(%)对PM2.5_diff的影响
     """
-    # Select the 2013 observations.
+    # 筛选2013年1-6月的数据
     df_filtered = df[(df['date'].dt.year == 2013) & (df['date'].dt.month <= 12)]
 
-    # Create the scatter plot.
+    # 创建散点图
     fig = go.Figure()
 
-    # Add the scatter trace.
+    # 添加散点
     fig.add_trace(go.Scatter(
         x=df_filtered['PM2.5_satellite(µg/m³)'],
         y=df_filtered['PM2.5_diff(µg/m³)'],
         mode='markers',
         marker=dict(
-            size=df_filtered['RH(%)']/5,  # Encode humidity as marker size.
+            size=df_filtered['RH(%)']/5,  # 使用湿度作为点的大小
             color=df_filtered['U(m/s)'],
             colorscale='Viridis',
             showscale=True,
@@ -594,7 +594,7 @@ def plot_weather_conditions_analysis(df, output_dir):
                      "<extra></extra>"
     ))
 
-    # Configure the layout.
+    # 更新布局
     fig.update_layout(
         title=dict(
             text="Impact of Satellite PM2.5, Wind Speed and Humidity on PM2.5 Difference (Jan-Dec 2013)",
@@ -641,38 +641,38 @@ def plot_weather_conditions_analysis(df, output_dir):
         hovermode='closest'
     )
 
-    # Add grid lines.
+    # 添加网格线
     fig.update_xaxes(showgrid=True, gridwidth=1, gridcolor='lightgray')
     fig.update_yaxes(showgrid=True, gridwidth=1, gridcolor='lightgray')
 
-    # Save the interactive chart as HTML.
+    # 保存为HTML文件
     fig.write_html(os.path.join(output_dir, "10_weather_pm25_relationship.html"))
     
     print(f"Weather conditions analysis plot saved to: {output_dir}")
 
 def plot_prediction_comparison(df, output_dir):
     """
-    Compare all model predictions with observations from January through June 2013.
+    绘制预测结果对比图，使用2013年1-6月数据，在一张图上展示所有预测结果
     """
-    # Select data from January through June 2013.
+    # 筛选2013年1-6月的数据
     df_filtered = df[(df['date'].dt.year == 2013) & (df['date'].dt.month <= 6)]
     
-    # Map prediction columns to display names.
+    # 预测列名和模型名称
     pred_cols = ['pred_ensemble', 'pred_xgboost', 'pred_lightgbm', 'pred_random_forest', 'pred_deep_learning']
     model_names = ['Ensemble', 'XGBoost', 'LightGBM', 'Random Forest', 'Deep Learning']
 
-    # Define the muted color palette.
+    # 定义莫兰迪色系
     morandi_palette = [
         '#788C99', '#5AB2C6', '#7BAF94', '#E59D8F', '#9B789B', 
         '#D37B7B', '#EBA954', '#86A9A6', '#C3B4AD', '#808080'
     ]
 
-    # Create the figure.
+    # 创建图表
     fig = go.Figure()
 
-    # Add one scatter trace per model.
+    # 为每个模型添加散点图
     for i, (col, name) in enumerate(zip(pred_cols, model_names)):
-        # Add the model's predictions.
+        # 添加散点
         fig.add_trace(
             go.Scatter(
                 x=df_filtered['PM2.5_diff(µg/m³)'],
@@ -687,7 +687,7 @@ def plot_prediction_comparison(df, output_dir):
             )
         )
 
-        # Add a fitted regression line.
+        # 添加回归线
         z = np.polyfit(df_filtered['PM2.5_diff(µg/m³)'], df_filtered[col], 1)
         p = np.poly1d(z)
         x_range = np.linspace(df_filtered['PM2.5_diff(µg/m³)'].min(), df_filtered['PM2.5_diff(µg/m³)'].max(), 100)
@@ -705,7 +705,7 @@ def plot_prediction_comparison(df, output_dir):
             )
         )
 
-    # Add the ideal-prediction diagonal.
+    # 添加对角线
     max_val = max(df_filtered['PM2.5_diff(µg/m³)'].max(), df_filtered[pred_cols].max().max())
     fig.add_trace(
         go.Scatter(
@@ -721,7 +721,7 @@ def plot_prediction_comparison(df, output_dir):
         )
     )
 
-    # Configure the layout.
+    # 更新布局
     fig.update_layout(
         title=dict(
             text="Model Predictions vs Actual Values (Jan-Jun 2013)",
@@ -778,28 +778,28 @@ def plot_prediction_comparison(df, output_dir):
         )
     )
 
-    # Add grid lines.
+    # 添加网格线
     fig.update_xaxes(showgrid=True, gridwidth=1, gridcolor='lightgray')
     fig.update_yaxes(showgrid=True, gridwidth=1, gridcolor='lightgray')
 
-    # Save the interactive chart as HTML.
+    # 保存为HTML文件
     fig.write_html(os.path.join(output_dir, "11_prediction_vs_actual.html"))
     
     print(f"Prediction comparison plots saved to: {output_dir}")
 
 def plot_time_series_decomposition(df, output_dir):
     """
-    Decompose the satellite PM2.5 and PM2.5-difference time series.
+    绘制时间序列分解图，分析PM2.5_satellite和PM2.5_diff的时间序列分解
     """
-    # Calculate monthly means.
+    # 计算月度平均值
     monthly_avg_satellite = df.groupby(pd.to_datetime(df['date'])).agg({'PM2.5_satellite(µg/m³)':'mean'}).resample('M').mean()
     monthly_avg_diff = df.groupby(pd.to_datetime(df['date'])).agg({'PM2.5_diff(µg/m³)':'mean'}).resample('M').mean()
     
-    # Decompose both time series.
+    # 进行时间序列分解
     result_satellite = seasonal_decompose(monthly_avg_satellite, model='additive', period=12)
     result_diff = seasonal_decompose(monthly_avg_diff, model='additive', period=12)
 
-    # Create the subplot grid.
+    # 创建子图
     fig = make_subplots(
         rows=2, cols=1,
         subplot_titles=['PM2.5 satellite Time Series Decomposition', 'PM2.5 Difference Time Series Decomposition'],
@@ -807,7 +807,7 @@ def plot_time_series_decomposition(df, output_dir):
         shared_xaxes=True
     )
 
-    # Add the satellite PM2.5 components.
+    # 添加PM2.5_satellite的组件
     fig.add_trace(go.Scatter(
         x=monthly_avg_satellite.index,
         y=monthly_avg_satellite['PM2.5_satellite(µg/m³)'],
@@ -852,7 +852,7 @@ def plot_time_series_decomposition(df, output_dir):
         )
     ), row=1, col=1)
 
-    # Add the PM2.5-difference components.
+    # 添加PM2.5_diff的组件
     fig.add_trace(go.Scatter(
         x=monthly_avg_diff.index,
         y=monthly_avg_diff['PM2.5_diff(µg/m³)'],
@@ -897,7 +897,7 @@ def plot_time_series_decomposition(df, output_dir):
         )
     ), row=2, col=1)
     
-    # Configure the layout.
+    # 更新布局
     fig.update_layout(
         title=dict(
             text="Time Series Decomposition Analysis",
@@ -926,7 +926,7 @@ def plot_time_series_decomposition(df, output_dir):
         )
     )
     
-    # Configure y-axis labels.
+    # 更新y轴标签
     fig.update_yaxes(
         title_text="PM2.5 satellite (µg/m³)",
         title_font=dict(
@@ -947,7 +947,7 @@ def plot_time_series_decomposition(df, output_dir):
         row=2, col=1
     )
     
-    # Show x-axis labels only on the bottom row.
+    # 更新x轴标签（只在底部子图显示）
     fig.update_xaxes(
         title_text="Date",
         title_font=dict(
@@ -958,28 +958,28 @@ def plot_time_series_decomposition(df, output_dir):
         row=2, col=1
     )
     
-    # Add grid lines.
+    # 添加网格线
     for i in range(1, 3):
         fig.update_xaxes(showgrid=True, gridwidth=1, gridcolor='lightgray', row=i, col=1)
         fig.update_yaxes(showgrid=True, gridwidth=1, gridcolor='lightgray', row=i, col=1)
     
-    # Save the interactive chart as HTML.
+    # 保存为HTML文件
     fig.write_html(os.path.join(output_dir, "12_time_series_decomposition.html"))
     
     print(f"Time series decomposition plot saved to: {output_dir}")
 
 def plot_3d_waterfall(df, output_dir):
     """
-    Plot a 3D waterfall of PM2.5 differences by station and year.
+    绘制站点、时间和 PM2.5 差值的 3D 瀑布图。
     """
-    # Calculate mean PM2.5 difference by station and year.
+    # 按站点和年份计算PM2.5差值的平均值
     df_grouped = df.groupby(['id', pd.to_datetime(df['date']).dt.year])['PM2.5_diff(µg/m³)'].mean().reset_index()
     
-    # Collect unique station IDs and years.
+    # 获取唯一的站点ID和年份
     stations = sorted(df_grouped['id'].unique())
     years = sorted(df_grouped['date'].unique())
     
-    # Build the station-by-year value matrix.
+    # 创建数据矩阵
     z_data = np.zeros((len(stations), len(years)))
     for i, station in enumerate(stations):
         station_data = df_grouped[df_grouped['id'] == station]
@@ -988,16 +988,16 @@ def plot_3d_waterfall(df, output_dir):
             if not year_data.empty:
                 z_data[i, j] = year_data['PM2.5_diff(µg/m³)'].values[0]
     
-    # Create the Matplotlib figure.
+    # 创建matplotlib图
     fig_mpl = plt.figure(figsize=(15, 10))
     ax = fig_mpl.add_subplot(111, projection='3d')
     
-    # Create the coordinate grid.
+    # 创建坐标网格
     X, Y = np.meshgrid(range(len(years)), range(len(stations)))
     
-    # Draw one waterfall surface per station.
+    # 绘制折线面
     for i in range(len(stations)):
-        # Draw the observed-value line.
+        # 绘制z值线（实际数据）
         ax.plot(Y[i], X[i], z_data[i], 
                 color=plt.cm.viridis(i/len(stations)),
                 linestyle='-', 
@@ -1007,15 +1007,15 @@ def plot_3d_waterfall(df, output_dir):
                 alpha=0.3,
                 label=f'Station {stations[i]}')
         
-        # Draw the zero-value baseline.
+        # 绘制0值线（与"地面"连接）
         ax.plot(Y[i], X[i], np.zeros_like(z_data[i]), 
                 color='gray', 
                 alpha=0.5)
         
-        # Fill the surface between the observed values and zero.
+        # 绘制有颜色的平面（填充z值与0值之间的区域）
         polygon = [
-            [Y[i, 0], X[i, 0], 0],    # Lower left
-            [Y[i, -1], X[i, -1], 0],  # Lower right
+            [Y[i, 0], X[i, 0], 0],    # 左下
+            [Y[i, -1], X[i, -1], 0],  # 右下
         ]
         for j in range(len(years)-1, -1, -1):
             polygon.append([Y[i, j], X[i, j], z_data[i, j]])
@@ -1024,43 +1024,43 @@ def plot_3d_waterfall(df, output_dir):
                                            color=plt.cm.viridis(i/len(stations)), 
                                            alpha=0.3))
         
-        # Annotate selected values.
-        for k in range(0, len(years), len(years)//2):
+        # 标注数值
+        for k in range(0, len(years), len(years)//2):  # 每隔一半的时间点标注一次
             ax.text(Y[i, k]-0.05, X[i, k], z_data[i, k]+0.02, 
                    f'{z_data[i, k]:.2f}',
                    color='black', 
                    ha='center', 
                    size=7)
     
-    # Set axis labels.
+    # 设置坐标轴标签
     ax.set_xlabel('Station ID', labelpad=10)
     ax.set_ylabel('Year', labelpad=10)
     ax.set_zlabel('PM2.5 Difference (µg/m³)', labelpad=10)
     
-    # Set tick labels.
+    # 设置刻度标签
     ax.set_xticks(range(len(stations)))
     ax.set_xticklabels(stations)
     ax.set_yticks(range(len(years)))
     ax.set_yticklabels(years)
     
-    # Set the title.
+    # 设置标题
     plt.title('3D Waterfall Plot of PM2.5 Difference by Station and Year', 
               pad=20, 
               fontsize=12)
     
-    # Add the grid.
+    # 添加网格
     ax.grid(True)
     
-    # Add the legend.
+    # 添加图例
     ax.legend(bbox_to_anchor=(1.15, 1), loc='upper left')
     
-    # Set the camera angle.
+    # 调整视角
     ax.view_init(elev=30, azim=45)
     
-    # Adjust the layout.
+    # 调整布局
     plt.tight_layout()
     
-    # Save the Matplotlib image.
+    # 保存matplotlib图片
     plt.savefig(os.path.join(output_dir, "13_3d_waterfall_plot.png"), 
                 dpi=300, 
                 bbox_inches='tight')

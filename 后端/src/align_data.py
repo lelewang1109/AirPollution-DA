@@ -6,10 +6,6 @@ BACKEND_DIR = Path(__file__).resolve().parents[1]
 STATION_DIR = BACKEND_DIR / "data" / "processed" / "station"
 SATELLITE_DIR = BACKEND_DIR / "data" / "processed" / "satellite"
 OUTPUT_DIR = BACKEND_DIR / "data" / "aligned"
-STATION_PM25 = "PM2.5_station(ug/m3)"
-SATELLITE_PM25 = "PM2.5_satellite(ug/m3)"
-PM25_DIFFERENCE = "PM2.5_diff(ug/m3)"
-LEGACY_STATION_PM25 = "PM2.5(\u5fae\u514b\u6bcf\u7acb\u65b9\u7c73)"
 
 
 def surrounding_pm25(lat, lon, satellite):
@@ -35,32 +31,37 @@ def process_file(station_path):
     date = station_path.stem.removeprefix("chinavis_shanghai_")
     satellite_path = SATELLITE_DIR / f"satellite_shanghai_pm25_{date}.csv"
     if not satellite_path.exists():
-        print(f"Skipping {date}: satellite results are missing.")
+        print(f"跳过 {date}：缺少卫星结果。")
         return False
 
     station = pd.read_csv(station_path)
     satellite = pd.read_csv(satellite_path)
-    station[SATELLITE_PM25] = [
+    station["PM2.5_satellite(微克每立方米)"] = [
         surrounding_pm25(row.lat, row.lon, satellite)
         for row in station[["lat", "lon"]].itertuples(index=False)
     ]
-    station = station.rename(columns={LEGACY_STATION_PM25: STATION_PM25})
-    station[PM25_DIFFERENCE] = station[STATION_PM25] - station[SATELLITE_PM25]
+    station = station.rename(
+        columns={"PM2.5(微克每立方米)": "PM2.5_station(微克每立方米)"}
+    )
+    station["PM2.5_diff(微克每立方米)"] = (
+        station["PM2.5_station(微克每立方米)"]
+        - station["PM2.5_satellite(微克每立方米)"]
+    )
 
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     output_path = OUTPUT_DIR / f"merged_{date}.csv"
     station.to_csv(output_path, index=False)
-    print(f"Completed {date}: {output_path}")
+    print(f"已完成 {date}：{output_path}")
     return True
 
 
 def main():
     files = sorted(STATION_DIR.glob("chinavis_shanghai_*.csv"))
     if not files:
-        raise FileNotFoundError(f"No preprocessed station results found: {STATION_DIR}")
+        raise FileNotFoundError(f"未找到站点预处理结果：{STATION_DIR}")
 
     completed = sum(process_file(file_path) for file_path in files)
-    print(f"Data alignment complete: generated results for {completed}/{len(files)} dates.")
+    print(f"数据对齐完成：{completed}/{len(files)} 个日期生成结果。")
 
 
 if __name__ == "__main__":

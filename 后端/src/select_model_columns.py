@@ -17,9 +17,9 @@ TARGET_COLUMNS = [
     "TEMP(K)",
     "RH(%)",
     "PSFC(Pa)",
-    "PM2.5_station(ug/m3)",
-    "PM2.5_satellite(ug/m3)",
-    "PM2.5_diff(ug/m3)",
+    "PM2.5_station(微克每立方米)",
+    "PM2.5_satellite(微克每立方米)",
+    "PM2.5_diff(微克每立方米)",
 ]
 
 
@@ -27,10 +27,10 @@ def main():
     data = pd.read_csv(input_path)
     missing = [column for column in TARGET_COLUMNS if column not in data.columns]
     if missing:
-        raise ValueError(f"Required columns are missing: {missing}")
+        raise ValueError(f"缺少关键字段：{missing}")
 
     data[TARGET_COLUMNS].to_csv(output_path, index=False)
-    print(f"Model input saved: {output_path}")
+    print(f"模型输入数据已保存：{output_path}")
 
 
 if __name__ == "__main__":
