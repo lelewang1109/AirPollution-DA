@@ -13,7 +13,7 @@ from tqdm import tqdm
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 RAW_DIR = BACKEND_DIR / "data" / "raw" / "satellite"
 OUTPUT_DIR = BACKEND_DIR / "data" / "processed" / "satellite"
-SHANGHAI_GEOJSON = BACKEND_DIR / "config" / "上海市.geoJson"
+SHANGHAI_GEOJSON = BACKEND_DIR / "config" / "shanghai.geojson"
 
 
 def load_boundary(geojson_path):
@@ -43,7 +43,7 @@ def fill_missing_pm25(data):
 def process_file(file_path, output_dir, boundary):
     date_match = re.search(r"(\d{8})", file_path.name)
     if not date_match:
-        print(f"跳过无法识别日期的文件：{file_path.name}")
+        print(f"Skipping file with an unrecognized date: {file_path.name}")
         return
 
     date = date_match.group(1)
@@ -68,14 +68,14 @@ def process_file(file_path, output_dir, boundary):
 def main():
     files = sorted(RAW_DIR.rglob("*.nc"))
     if not files:
-        raise FileNotFoundError(f"未找到卫星 NetCDF 文件：{RAW_DIR}")
+        raise FileNotFoundError(f"No satellite NetCDF files found: {RAW_DIR}")
 
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     boundary = load_boundary(SHANGHAI_GEOJSON)
-    for file_path in tqdm(files, desc="处理卫星数据"):
+    for file_path in tqdm(files, desc="Processing satellite data"):
         process_file(file_path, OUTPUT_DIR, boundary)
 
-    print(f"卫星数据处理完成：{OUTPUT_DIR}")
+    print(f"Satellite processing complete: {OUTPUT_DIR}")
 
 
 if __name__ == "__main__":

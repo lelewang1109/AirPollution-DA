@@ -59,17 +59,11 @@ PARAM_GRIDS = {
 }
 
 def preprocess_data(data):
-
-    data = data.rename(columns={
-        'PM2.5_satellite(微克每立方米)': 'PM2.5_satellite(μg/m³)',
-        'PM2.5_diff(微克每立方米)': 'PM2.5_diff(μg/m³)'
-    })
-
     data['date'] = pd.to_datetime(data['date'], format='%Y-%m-%d')
 
     # Process added elevation feature and other features
     for column in ['U(m/s)', 'V(m/s)', 'TEMP(K)', 'RH(%)', 'PSFC(Pa)',
-                 'PM2.5_satellite(μg/m³)', 'PM2.5_diff(μg/m³)', 'elevation']:
+                 'PM2.5_satellite(ug/m3)', 'PM2.5_diff(ug/m3)', 'elevation']:
         # Handle missing values
         if data[column].isnull().sum() > 0:
             data[column].fillna(data[column].median(), inplace=True)  # Fill with median
@@ -153,7 +147,7 @@ def train_dl_model_with_cv(X_train, y_train, X_val, y_val, param_grid):
                     
                 train_loss += loss.item()
 
-            # 添加训练损失打印
+            # Report the average training loss for this epoch.
             avg_train_loss = train_loss / len(train_loader)
             print(f"Epoch {epoch+1:03d} | Train Loss: {avg_train_loss:.4f}", end=" | ")
 
@@ -294,11 +288,10 @@ def optimize_model(model_name, X_train, y_train, X_val, y_val):
 
     return best_model
 
-# 修改特征重要性分析函数
 def analyze_feature_importance(models, feature_names, X_sample):
     plt.figure(figsize=(18, 12))
 
-    # 传统模型特征重要性分析
+    # Analyze feature importance for the conventional models.
     for idx, (name, model) in enumerate(models.items()):
         if name == 'deep_learning':
             continue
@@ -317,22 +310,22 @@ def analyze_feature_importance(models, feature_names, X_sample):
         plt.title(f'{name} Feature Importance')
         plt.xlabel('Importance Score')
 
-    # 修改后的深度学习SHAP分析
+    # Analyze the deep-learning model with SHAP.
     plt.subplot(2, 2, 4)
     dl_model = models['deep_learning']
     
-    # 使用更小的样本集并确保输入维度正确
-    background = X_sample[:100]  # 减少样本量
-    test_samples = X_sample[100:200]  # 使用固定大小的样本
+    # Use bounded sample sizes while preserving the expected input dimensions.
+    background = X_sample[:100]
+    test_samples = X_sample[100:200]
     
-    # 创建新的前向传播函数处理维度问题
+    # Adapt the model's forward pass to SHAP's NumPy input.
     def model_forward(x):
         with torch.no_grad():
             return dl_model(torch.tensor(x, dtype=torch.float32))
     
     explainer = shap.Explainer(
         model_forward, 
-        shap.sample(background, 100),  # 使用更小的背景样本
+        shap.sample(background, 100),
         feature_names=feature_names
     )
     shap_values = explainer(shap.sample(test_samples, 50))
@@ -385,10 +378,9 @@ def main():
     data = pd.read_csv(BACKEND_DIR / "data" / "model_input.csv")
     data = preprocess_data(data)
 
-    # 使用英文特征名称
     features = ['U(m/s)', 'V(m/s)', 'TEMP(K)', 'RH(%)', 'PSFC(Pa)',
-              'PM2.5_satellite(μg/m³)', 'elevation']  # 修改特征名称
-    target = 'PM2.5_diff(μg/m³)'  # 修改目标变量名称
+              'PM2.5_satellite(ug/m3)', 'elevation']
+    target = 'PM2.5_diff(ug/m3)'
 
     # Data split (8:1:1)
     X = data[features].values

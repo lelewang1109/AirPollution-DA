@@ -1,0 +1,13 @@
+frontend_module,backend_generator,result_file
+Data Analysis - Numeric Distributions,plot_univariate_distributions,frontend/visualizations/1_numeric_distributions.html
+Data Analysis - Monthly Trends,plot_time_series_analysis,frontend/visualizations/2_monthly_pm25_trend.html
+Data Analysis - Correlation Heatmap,plot_correlation_analysis,frontend/visualizations/5_correlation_heatmap.html
+Model Evaluation - Performance Radar,plot_model_performance,frontend/visualizations/8_model_performance_radar.html
+Data Analysis - Weather Effects,plot_weather_conditions_analysis,frontend/visualizations/10_weather_pm25_relationship.html
+Model Evaluation - Prediction Comparison,plot_prediction_comparison,frontend/visualizations/11_prediction_vs_actual.html
+Data Analysis - Time-Series Decomposition,plot_time_series_decomposition,frontend/visualizations/12_time_series_decomposition.html
+Data Analysis - 3D Waterfall,plot_3d_waterfall,frontend/visualizations/13_3d_waterfall_plot.png
+Prediction Analysis,main (predict.py),frontend/data/final_predictions.csv
+Spatial Distribution - Grid Boundaries,satellite grid preprocessing,frontend/data/generated_grid_with_elevation.json
+Spatial Distribution - Grid PM2.5,satellite preprocessing,frontend/data/satellite_shanghai_pm25_20181231.csv
+Spatial Distribution - Station Details,station alignment,frontend/data/station_info_with_elevation.csv
