@@ -1,6 +1,6 @@
 # AirPollution-DA
 
-AirPollution-DA is a visual analytics system for predicting PM2.5 bias after aligning multisource air-pollution data. This streamlined distribution includes the production frontend, offline backend pipeline, trained models, and generated results. The frontend reads its only result copy directly from `backend/results/frontend/`.
+AirPollution-DA is a visual analytics system for predicting PM2.5 bias after aligning multisource air-pollution data. This streamlined distribution includes the production frontend, offline backend pipeline, trained models, and generated results. The frontend reads its only result copy directly from `后端/results/frontend/`.
 
 ## Clone the repository
 
@@ -14,7 +14,7 @@ git clone https://github.com/lelewang1109/AirPollution-DA.git
 ## Run the frontend
 
 ```bash
-cd frontend
+cd 前端
 npm install
 npm run dev
 ```
@@ -26,21 +26,21 @@ Open the address printed by Vite, usually `http://localhost:5173/`. Run `npm run
 ```text
 Raw satellite and monitoring-station data
   → preprocessing and spatiotemporal alignment
-  → backend/data/model_input.csv
-  → model training (backend/models)
-  → batch prediction (backend/results/frontend/data/final_predictions.csv)
-  → chart generation (backend/results/frontend/visualizations)
+  → 后端/data/model_input.csv
+  → model training (后端/models)
+  → batch prediction (后端/results/frontend/data/final_predictions.csv)
+  → chart generation (后端/results/frontend/visualizations)
   → Vite frontend
 ```
 
-The repository already includes the trained models and generated results. In most cases, only the frontend needs to be started. See `backend/README.md` when predictions or charts need to be regenerated.
+The repository already includes the trained models and generated results. In most cases, only the frontend needs to be started. See `后端/README.md` when predictions or charts need to be regenerated.
 
 ## Repository structure
 
 ```text
 .
-├── frontend/                         # Vite application source
-└── backend/
+├── 前端/                             # Vite application source
+└── 后端/
     ├── src/                          # Data, training, prediction, and chart scripts
     ├── config/                       # Shanghai boundary and station configuration
     ├── data/model_input.csv          # Final model input
