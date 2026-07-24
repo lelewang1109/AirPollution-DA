@@ -1,0 +1,7 @@
+前端/node_modules/
+前端/dist/
+后端/.venv/
+后端/**/__pycache__/
+后端/**/*.pyc
+.DS_Store
+._*
