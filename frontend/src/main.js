@@ -1,4 +1,4 @@
-const MAPBOX_TOKEN = "pk.eyJ1IjoiZGVkZWtha2EiLCJhIjoiY2xpaTdhdjUyMW4yYjNmcWZ1a2NyMzNsOSJ9.oZ7c1bEvyVeNaA2-j9DU6g";
+const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN?.trim() || "";
 
 const numericColumns = new Set([
   "lat", "lon", "elevation", "U(m/s)", "V(m/s)", "TEMP(K)", "RH(%)", "PSFC(Pa)",
@@ -243,6 +243,9 @@ async function loadMap() {
 
   try {
     if (!window.mapboxgl) throw new Error("Mapbox GL 未能加载");
+    if (!MAPBOX_TOKEN) {
+      throw new Error("未配置 VITE_MAPBOX_TOKEN，请参考 frontend/.env.example");
+    }
 
     mapboxgl.accessToken = MAPBOX_TOKEN;
     map = new mapboxgl.Map({

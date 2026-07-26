@@ -1,3 +1,5 @@
+import argparse
+import json
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
@@ -5,8 +7,6 @@ import seaborn as sns
 from sklearn.preprocessing import StandardScaler
 from sklearn.model_selection import train_test_split, RandomizedSearchCV
 from sklearn.metrics import mean_squared_error, r2_score, mean_absolute_error
-import xgboost as xgb
-import lightgbm as lgb
 from sklearn.ensemble import RandomForestRegressor
 from sklearn.linear_model import Ridge
 import torch
@@ -15,17 +15,26 @@ import torch.optim as optim
 from torch.utils.data import DataLoader
 import warnings
 import pickle
+import random
 from scipy.stats import randint, uniform
-import shap
 from pathlib import Path
 
 from model_architecture import EnhancedDeepModel, PM25Dataset
+from model_config import (
+    BASE_MODEL_NAMES,
+    DEFAULT_EVALUATION_DIR,
+    DEFAULT_INPUT_PATH,
+    DEFAULT_MODEL_DIR,
+    FEATURE_COLUMNS,
+    MODEL_FILENAMES,
+    TARGET_COLUMN,
+)
+from model_preprocessing import preprocess_model_data
 
 warnings.filterwarnings('ignore')
 
-BACKEND_DIR = Path(__file__).resolve().parents[1]
-MODEL_DIR = BACKEND_DIR / "models"
-EVALUATION_DIR = BACKEND_DIR / "results" / "training_evaluation"
+MODEL_DIR = DEFAULT_MODEL_DIR
+EVALUATION_DIR = DEFAULT_EVALUATION_DIR
 MODEL_DIR.mkdir(parents=True, exist_ok=True)
 EVALUATION_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -58,43 +67,40 @@ PARAM_GRIDS = {
     }
 }
 
-def preprocess_data(data):
+def set_random_seed(seed):
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(seed)
 
-    data = data.rename(columns={
-        'PM2.5_satellite(微克每立方米)': 'PM2.5_satellite(μg/m³)',
-        'PM2.5_diff(微克每立方米)': 'PM2.5_diff(μg/m³)'
-    })
 
-    data['date'] = pd.to_datetime(data['date'], format='%Y-%m-%d')
-
-    # Process added elevation feature and other features
-    for column in ['U(m/s)', 'V(m/s)', 'TEMP(K)', 'RH(%)', 'PSFC(Pa)',
-                 'PM2.5_satellite(μg/m³)', 'PM2.5_diff(μg/m³)', 'elevation']:
-        # Handle missing values
-        if data[column].isnull().sum() > 0:
-            data[column].fillna(data[column].median(), inplace=True)  # Fill with median
-
-        # Handle outliers (keep values within 99% percentile)
-        lower = data[column].quantile(0.01)
-        upper = data[column].quantile(0.99)
-        data[column] = data[column].clip(lower=lower, upper=upper)
-
-    return data
-
-def train_dl_model_with_cv(X_train, y_train, X_val, y_val, param_grid):
+def train_dl_model_with_cv(
+    X_train,
+    y_train,
+    X_val,
+    y_val,
+    param_grid,
+    n_trials=10,
+    max_epochs=200,
+    patience=15,
+    seed=42,
+):
     # Randomly select hyperparameters from the grid for optimization
-    n_trials = 10
     best_val_rmse = float('inf')
     best_params = None
     best_model_state = None
     
-    for _ in range(n_trials):
+    rng = np.random.default_rng(seed)
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+
+    for trial in range(n_trials):
         # Randomly sample hyperparameters
-        hidden_layers = param_grid['hidden_layers'][np.random.randint(0, len(param_grid['hidden_layers']))]
-        dropout_rate = float(uniform.rvs(param_grid['dropout_rate'].a, param_grid['dropout_rate'].b))
-        learning_rate = float(uniform.rvs(param_grid['learning_rate'].a, param_grid['learning_rate'].b))
-        batch_size = param_grid['batch_size'][np.random.randint(0, len(param_grid['batch_size']))]
-        activation = param_grid['activation'][np.random.randint(0, len(param_grid['activation']))]
+        hidden_layers = param_grid['hidden_layers'][rng.integers(len(param_grid['hidden_layers']))]
+        dropout_rate = float(rng.uniform(0.1, 0.6))
+        learning_rate = float(rng.uniform(0.0001, 0.0101))
+        batch_size = param_grid['batch_size'][rng.integers(len(param_grid['batch_size']))]
+        activation = param_grid['activation'][rng.integers(len(param_grid['activation']))]
         
         # Current hyperparameter set
         current_params = {
@@ -105,7 +111,7 @@ def train_dl_model_with_cv(X_train, y_train, X_val, y_val, param_grid):
             'activation': activation
         }
         
-        print(f"\nTrying DL params: {current_params}")
+        print(f"\nDL trial {trial + 1}/{n_trials}: {current_params}")
         
         train_dataset = PM25Dataset(X_train, y_train)
         val_dataset = PM25Dataset(X_val, y_val)
@@ -118,33 +124,34 @@ def train_dl_model_with_cv(X_train, y_train, X_val, y_val, param_grid):
             hidden_layers=hidden_layers,
             dropout_rate=dropout_rate,
             activation=activation
-        )
+        ).to(device)
         
         # Use mixed precision training if available
-        scaler = torch.cuda.amp.GradScaler() if torch.cuda.is_available() else None
+        amp_scaler = torch.cuda.amp.GradScaler() if device.type == "cuda" else None
         
         optimizer = optim.Adam(model.parameters(), lr=learning_rate, weight_decay=1e-5)
         scheduler = optim.lr_scheduler.ReduceLROnPlateau(optimizer, 'min', patience=5, factor=0.5)
         criterion = nn.HuberLoss()
 
         best_epoch_val_loss = float('inf')
-        patience = 15
         patience_counter = 0
         
-        for epoch in range(200):  # Increased max epochs
+        for epoch in range(max_epochs):
             # Training phase
             model.train()
             train_loss = 0
             for features, targets in train_loader:
+                features = features.to(device)
+                targets = targets.to(device)
                 optimizer.zero_grad()
                 
-                if scaler is not None:
+                if amp_scaler is not None:
                     with torch.cuda.amp.autocast():
                         outputs = model(features)
                         loss = criterion(outputs, targets)
-                    scaler.scale(loss).backward()
-                    scaler.step(optimizer)
-                    scaler.update()
+                    amp_scaler.scale(loss).backward()
+                    amp_scaler.step(optimizer)
+                    amp_scaler.update()
                 else:
                     outputs = model(features)
                     loss = criterion(outputs, targets)
@@ -164,23 +171,27 @@ def train_dl_model_with_cv(X_train, y_train, X_val, y_val, param_grid):
                 val_preds = []
                 val_targets = []
                 for features, targets in val_loader:
+                    features = features.to(device)
+                    targets = targets.to(device)
                     outputs = model(features)
                     val_loss += criterion(outputs, targets).item()
-                    val_preds.extend(outputs.numpy().flatten())
-                    val_targets.extend(targets.numpy().flatten())
+                    val_preds.extend(outputs.cpu().numpy().flatten())
+                    val_targets.extend(targets.cpu().numpy().flatten())
 
             avg_val_loss = val_loss / len(val_loader)
             val_rmse = np.sqrt(mean_squared_error(val_targets, val_preds))
             print(f"Val Loss: {avg_val_loss:.4f} | Val RMSE: {val_rmse:.4f}")
         
-            val_rmse = np.sqrt(mean_squared_error(val_targets, val_preds))
-            scheduler.step(val_loss)
+            scheduler.step(avg_val_loss)
 
             # Early stopping
             if val_loss < best_epoch_val_loss:
                 best_epoch_val_loss = val_loss
                 patience_counter = 0
-                epoch_best_model = model.state_dict().copy()
+                epoch_best_model = {
+                    key: value.detach().cpu().clone()
+                    for key, value in model.state_dict().items()
+                }
             else:
                 patience_counter += 1
                 if patience_counter >= patience:
@@ -193,7 +204,9 @@ def train_dl_model_with_cv(X_train, y_train, X_val, y_val, param_grid):
         # Evaluate on validation set
         model.eval()
         with torch.no_grad():
-            y_val_pred = model(torch.tensor(X_val, dtype=torch.float32)).numpy().flatten()
+            y_val_pred = model(
+                torch.tensor(X_val, dtype=torch.float32, device=device)
+            ).cpu().numpy().flatten()
         
         current_val_rmse = np.sqrt(mean_squared_error(y_val, y_val_pred))
         
@@ -260,25 +273,47 @@ def evaluate_model(y_true, y_pred, model_name, dataset_name):
     plt.savefig(EVALUATION_DIR / f'timeseries_{model_name}_{dataset_name}.png')
     plt.close()
 
-def optimize_model(model_name, X_train, y_train, X_val, y_val):
+def optimize_model(
+    model_name,
+    X_train,
+    y_train,
+    X_val,
+    y_val,
+    n_iter=15,
+    cv=3,
+    seed=42,
+):
     if model_name == 'xgboost':
-        model = xgb.XGBRegressor(tree_method='gpu_hist' if torch.cuda.is_available() else 'auto')
+        import xgboost as xgb
+
+        model = xgb.XGBRegressor(
+            tree_method='hist',
+            device='cuda' if torch.cuda.is_available() else 'cpu',
+            random_state=seed,
+        )
         search = RandomizedSearchCV(
-            model, PARAM_GRIDS[model_name], n_iter=15, cv=3,
-            scoring='neg_mean_squared_error', n_jobs=-1, random_state=42
+            model, PARAM_GRIDS[model_name], n_iter=n_iter, cv=cv,
+            scoring='neg_mean_squared_error', n_jobs=-1, random_state=seed
         )
     elif model_name == 'lightgbm':
-        model = lgb.LGBMRegressor(device='gpu' if torch.cuda.is_available() else 'cpu')
+        import lightgbm as lgb
+
+        model = lgb.LGBMRegressor(
+            device='gpu' if torch.cuda.is_available() else 'cpu',
+            random_state=seed,
+        )
         search = RandomizedSearchCV(
-            model, PARAM_GRIDS[model_name], n_iter=15, cv=3,
-            scoring='neg_mean_squared_error', n_jobs=-1, random_state=42
+            model, PARAM_GRIDS[model_name], n_iter=n_iter, cv=cv,
+            scoring='neg_mean_squared_error', n_jobs=-1, random_state=seed
         )
     elif model_name == 'random_forest':
-        model = RandomForestRegressor(n_jobs=-1)
+        model = RandomForestRegressor(n_jobs=-1, random_state=seed)
         search = RandomizedSearchCV(
-            model, PARAM_GRIDS[model_name], n_iter=15, cv=3,
-            scoring='neg_mean_squared_error', n_jobs=-1, random_state=42
+            model, PARAM_GRIDS[model_name], n_iter=n_iter, cv=cv,
+            scoring='neg_mean_squared_error', n_jobs=-1, random_state=seed
         )
+    else:
+        raise ValueError(f"不支持的模型：{model_name}")
 
     search.fit(X_train, y_train)
     print(f"\n🔧 {model_name} Best Parameters:")
@@ -317,7 +352,7 @@ def analyze_feature_importance(models, feature_names, X_sample):
         plt.title(f'{name} Feature Importance')
         plt.xlabel('Importance Score')
 
-    # 修改后的深度学习SHAP分析
+    # 深度学习 SHAP 分析；不支持某些网络算子时回退为输入梯度敏感度。
     plt.subplot(2, 2, 4)
     dl_model = models['deep_learning']
     
@@ -325,41 +360,90 @@ def analyze_feature_importance(models, feature_names, X_sample):
     background = X_sample[:100]  # 减少样本量
     test_samples = X_sample[100:200]  # 使用固定大小的样本
     
-    # 创建新的前向传播函数处理维度问题
-    def model_forward(x):
-        with torch.no_grad():
-            return dl_model(torch.tensor(x, dtype=torch.float32))
-    
-    explainer = shap.Explainer(
-        model_forward, 
-        shap.sample(background, 100),  # 使用更小的背景样本
-        feature_names=feature_names
-    )
-    shap_values = explainer(shap.sample(test_samples, 50))
-    shap.summary_plot(shap_values, test_samples, feature_names=feature_names, plot_type='bar', show=False)
-    plt.title('Deep Learning SHAP Feature Importance (Sampled)')
+    try:
+        import shap
+
+        background_tensor = torch.as_tensor(background, dtype=torch.float32)
+        test_tensor = torch.as_tensor(test_samples[:50], dtype=torch.float32)
+        explainer = shap.DeepExplainer(dl_model, background_tensor)
+        shap_values = np.asarray(explainer.shap_values(test_tensor)).squeeze()
+        shap.summary_plot(
+            shap_values,
+            test_samples[:50],
+            feature_names=feature_names,
+            plot_type='bar',
+            show=False,
+        )
+        plt.title('Deep Learning SHAP Feature Importance (Sampled)')
+    except Exception as error:
+        print(f"深度学习 SHAP 计算失败，改用输入梯度敏感度：{error}")
+        inputs = torch.as_tensor(test_samples[:50], dtype=torch.float32).requires_grad_(True)
+        dl_model.zero_grad()
+        dl_model(inputs).sum().backward()
+        importances = inputs.grad.abs().mean(dim=0).detach().numpy()
+        order = np.argsort(importances)[::-1]
+        sns.barplot(
+            x=importances[order],
+            y=[feature_names[index] for index in order],
+        )
+        plt.title('Deep Learning Input-gradient Importance')
 
     plt.tight_layout()
     plt.savefig(EVALUATION_DIR / 'feature_importance.png')
     plt.close()
 
-def create_model_ensemble(X_train, y_train, X_val, y_val, features):
+def create_model_ensemble(
+    X_train,
+    y_train,
+    X_val,
+    y_val,
+    features,
+    search_iterations=15,
+    cv=3,
+    dl_trials=10,
+    max_epochs=200,
+    patience=15,
+    seed=42,
+    feature_importance=True,
+):
     trained_models = {}
 
     # Optimize and train base models
-    for model_name in ['xgboost', 'lightgbm', 'random_forest']:
+    for model_name in BASE_MODEL_NAMES:
+        if model_name == 'deep_learning':
+            continue
         print(f"\n🚀 Optimizing {model_name}...")
-        model = optimize_model(model_name, X_train, y_train, X_val, y_val)
+        model = optimize_model(
+            model_name,
+            X_train,
+            y_train,
+            X_val,
+            y_val,
+            n_iter=search_iterations,
+            cv=cv,
+            seed=seed,
+        )
         trained_models[model_name] = model
 
     # Optimize deep learning model
     print("\n🧠 Optimizing Deep Learning Model...")
-    dl_model, dl_params = train_dl_model_with_cv(X_train, y_train, X_val, y_val, PARAM_GRIDS['deep_learning'])
+    dl_model, dl_params = train_dl_model_with_cv(
+        X_train,
+        y_train,
+        X_val,
+        y_val,
+        PARAM_GRIDS['deep_learning'],
+        n_trials=dl_trials,
+        max_epochs=max_epochs,
+        patience=patience,
+        seed=seed,
+    )
     trained_models['deep_learning'] = dl_model
     
     # Feature importance analysis
-    print("\n📊 Performing Feature Importance Analysis...")
-    analyze_feature_importance(trained_models, features, X_train)
+    if feature_importance:
+        print("\n📊 Performing Feature Importance Analysis...")
+        analyze_feature_importance(trained_models, features, X_train)
 
     # Meta-model training
     meta_X = np.column_stack([
@@ -380,21 +464,79 @@ def create_model_ensemble(X_train, y_train, X_val, y_val, features):
         'dl_params': dl_params
     }
 
+def parse_args():
+    parser = argparse.ArgumentParser(description="训练 PM2.5 偏差集成模型")
+    parser.add_argument("--input", type=Path, default=DEFAULT_INPUT_PATH, help="模型输入 CSV")
+    parser.add_argument("--model-dir", type=Path, default=DEFAULT_MODEL_DIR, help="模型输出目录")
+    parser.add_argument(
+        "--evaluation-dir",
+        type=Path,
+        default=DEFAULT_EVALUATION_DIR,
+        help="评估图和测试集预测输出目录",
+    )
+    parser.add_argument("--seed", type=int, default=42, help="随机种子")
+    parser.add_argument("--search-iterations", type=int, default=15, help="每个传统模型的随机搜索次数")
+    parser.add_argument("--cv", type=int, default=3, help="传统模型交叉验证折数")
+    parser.add_argument("--dl-trials", type=int, default=10, help="深度学习参数试验次数")
+    parser.add_argument("--max-epochs", type=int, default=200, help="每次深度学习试验最大轮数")
+    parser.add_argument("--patience", type=int, default=15, help="深度学习早停耐心值")
+    parser.add_argument("--skip-feature-importance", action="store_true", help="跳过 SHAP 特征分析")
+    return parser.parse_args()
+
+
+def validate_args(args):
+    for name in ("search_iterations", "cv", "dl_trials", "max_epochs", "patience"):
+        if getattr(args, name) < 1:
+            raise ValueError(f"--{name.replace('_', '-')} 必须大于 0")
+    if args.cv < 2:
+        raise ValueError("--cv 必须至少为 2")
+    if not args.input.exists():
+        raise FileNotFoundError(f"模型输入不存在：{args.input}")
+
+
+def save_manifest(model_dir, dl_params, seed):
+    manifest = {
+        "format_version": 1,
+        "method_reference": "AirQualityAnalysis/src/flow_0430/4_model.py and 5_predict.py",
+        "task": "PM2.5 station-minus-satellite bias regression",
+        "features": FEATURE_COLUMNS,
+        "target": TARGET_COLUMN,
+        "base_models": BASE_MODEL_NAMES,
+        "meta_model": "ridge",
+        "split": {"train": 0.8, "validation": 0.1, "test": 0.1, "random_seed": seed},
+        "deep_learning": dl_params,
+    }
+    with (model_dir / MODEL_FILENAMES["manifest"]).open("w", encoding="utf-8") as file:
+        json.dump(manifest, file, ensure_ascii=False, indent=2)
+        file.write("\n")
+
+
 def main():
+    global MODEL_DIR, EVALUATION_DIR
+    args = parse_args()
+    validate_args(args)
+    MODEL_DIR = args.model_dir
+    EVALUATION_DIR = args.evaluation_dir
+    MODEL_DIR.mkdir(parents=True, exist_ok=True)
+    EVALUATION_DIR.mkdir(parents=True, exist_ok=True)
+    set_random_seed(args.seed)
+
     # Data preparation
-    data = pd.read_csv(BACKEND_DIR / "data" / "model_input.csv")
-    data = preprocess_data(data)
+    data = preprocess_model_data(pd.read_csv(args.input), include_target=True)
 
     # 使用英文特征名称
-    features = ['U(m/s)', 'V(m/s)', 'TEMP(K)', 'RH(%)', 'PSFC(Pa)',
-              'PM2.5_satellite(μg/m³)', 'elevation']  # 修改特征名称
-    target = 'PM2.5_diff(μg/m³)'  # 修改目标变量名称
+    features = FEATURE_COLUMNS
+    target = TARGET_COLUMN
 
     # Data split (8:1:1)
     X = data[features].values
     y = data[target].values
-    X_train, X_temp, y_train, y_temp = train_test_split(X, y, test_size=0.2, random_state=42)
-    X_val, X_test, y_val, y_test = train_test_split(X_temp, y_temp, test_size=0.5, random_state=42)
+    X_train, X_temp, y_train, y_temp = train_test_split(
+        X, y, test_size=0.2, random_state=args.seed
+    )
+    X_val, X_test, y_val, y_test = train_test_split(
+        X_temp, y_temp, test_size=0.5, random_state=args.seed
+    )
 
     # Feature standardization
     scaler = StandardScaler()
@@ -404,7 +546,20 @@ def main():
 
     # Model training
     print("🔨 Starting ensemble model training...")
-    ensemble = create_model_ensemble(X_train_scaled, y_train, X_val_scaled, y_val, features)
+    ensemble = create_model_ensemble(
+        X_train_scaled,
+        y_train,
+        X_val_scaled,
+        y_val,
+        features,
+        search_iterations=args.search_iterations,
+        cv=args.cv,
+        dl_trials=args.dl_trials,
+        max_epochs=args.max_epochs,
+        patience=args.patience,
+        seed=args.seed,
+        feature_importance=not args.skip_feature_importance,
+    )
 
     # Generate predictions
     print("\n🔮 Generating prediction results...")
@@ -447,7 +602,7 @@ def main():
     evaluate_model(y_test, test_data['pred_ensemble'].values, 'Ensemble Model', 'Test Set')
 
     # Save scaler
-    with open(MODEL_DIR / 'scaler.pkl', 'wb') as f:
+    with open(MODEL_DIR / MODEL_FILENAMES['scaler'], 'wb') as f:
         pickle.dump(scaler, f)
 
     # Save base models
@@ -460,15 +615,16 @@ def main():
                 'hidden_layers': ensemble['dl_params']['hidden_layers'],
                 'dropout_rate': ensemble['dl_params']['dropout_rate'],
                 'activation': ensemble['dl_params']['activation']
-            }, MODEL_DIR / 'dl_model.pth')
+            }, MODEL_DIR / MODEL_FILENAMES['deep_learning'])
         else:
-            with open(MODEL_DIR / f'{name}_model.pkl', 'wb') as f:
+            with open(MODEL_DIR / MODEL_FILENAMES[name], 'wb') as f:
                 pickle.dump(model, f)
         print(f"✅ {name} model saved")
 
     # Save meta-model
-    with open(MODEL_DIR / 'meta_model.pkl', 'wb') as f:
+    with open(MODEL_DIR / MODEL_FILENAMES['meta_model'], 'wb') as f:
         pickle.dump(ensemble['meta_model'], f)
+    save_manifest(MODEL_DIR, ensemble['dl_params'], args.seed)
     print(f"✅ meta_model saved")
 
 if __name__ == "__main__":

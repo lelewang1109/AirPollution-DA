@@ -1,7 +1,9 @@
-前端/node_modules/
-前端/dist/
-后端/.venv/
-后端/**/__pycache__/
-后端/**/*.pyc
+frontend/node_modules/
+frontend/dist/
+frontend/.env
+frontend/.env.local
+backend/.venv/
+backend/**/__pycache__/
+backend/**/*.pyc
 .DS_Store
 ._*

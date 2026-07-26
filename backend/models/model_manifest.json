@@ -1,0 +1,28 @@
+{
+  "format_version": 1,
+  "method_reference": "AirQualityAnalysis/src/flow_0430/4_model.py and 5_predict.py",
+  "task": "PM2.5 station-minus-satellite bias regression",
+  "features": [
+    "U(m/s)",
+    "V(m/s)",
+    "TEMP(K)",
+    "RH(%)",
+    "PSFC(Pa)",
+    "PM2.5_satellite(μg/m³)",
+    "elevation"
+  ],
+  "target": "PM2.5_diff(μg/m³)",
+  "base_models": [
+    "xgboost",
+    "lightgbm",
+    "random_forest",
+    "deep_learning"
+  ],
+  "meta_model": "ridge",
+  "split": {
+    "train": 0.8,
+    "validation": 0.1,
+    "test": 0.1,
+    "random_seed": 42
+  }
+}
