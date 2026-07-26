@@ -24,9 +24,6 @@ plt.rcParams['font.family'] = 'Arial'
 plt.rcParams['axes.unicode_minus'] = False
 
 def load_and_preprocess_data(file_path):
-    """
-    加载并预处理数据
-    """
     df = pd.read_csv(file_path)
     df['date'] = pd.to_datetime(df['date'])
     df['year'] = df['date'].dt.year
@@ -41,9 +38,6 @@ def load_and_preprocess_data(file_path):
     return df
 
 def generate_basic_statistics(df, output_dir):
-    """
-    生成基本统计信息，排除lon、lat、date和id列
-    """
     # 定义需要统计的列
     numeric_cols = ['U(m/s)', 'V(m/s)', 'TEMP(K)', 'RH(%)', 'PSFC(Pa)', 'elevation(m)', 
                    'PM2.5_station(µg/m³)', 'PM2.5_satellite(µg/m³)', 'PM2.5_diff(µg/m³)',
@@ -65,9 +59,6 @@ def generate_basic_statistics(df, output_dir):
     print(f"Basic statistics saved to: {output_dir}")
 
 def plot_univariate_distributions(df, output_dir):
-    """
-    绘制单变量分布图，使用莫兰迪色系和更美观的布局
-    """
     # 定义更深的莫兰迪色系
     morandi_palette = [
         '#788C99', '#5AB2C6', '#7BAF94', '#E59D8F', '#9B789B', 
@@ -202,9 +193,6 @@ def plot_univariate_distributions(df, output_dir):
     print(f"Univariate distribution plots saved to: {output_dir}")
 
 def plot_time_series_analysis(df, output_dir):
-    """
-    绘制时间序列分析图，保持原有样式并添加交互功能
-    """
     # 定义莫兰迪色系
     morandi_palette = [
         '#A3C1E8', '#D8C0E8', '#B5E8D8', '#5A9BD5',
@@ -366,9 +354,6 @@ def plot_time_series_analysis(df, output_dir):
     print(f"Time series analysis plots saved to: {output_dir}")
 
 def plot_correlation_analysis(df, output_dir):
-    """
-    绘制相关性热力图，保持原有样式并添加交互功能
-    """
     # 指定需要分析的数值列
     numeric_cols = ['U(m/s)', 'V(m/s)', 'TEMP(K)', 'RH(%)', 'PSFC(Pa)', 'elevation(m)',
                     'PM2.5_satellite(µg/m³)', 'PM2.5_diff(µg/m³)']
@@ -444,9 +429,6 @@ def plot_correlation_analysis(df, output_dir):
     print(f"Correlation analysis heatmap saved to: {output_dir}")
 
 def plot_model_performance(df, output_dir, metrics_dir):
-    """
-    绘制模型性能分析图，使用2013年1-6月数据，保持原有样式并添加交互功能
-    """
     # 筛选2013年1-6月的数据
     df_filtered = df[(df['date'].dt.year == 2013) & (df['date'].dt.month <= 6)]
     
@@ -558,9 +540,6 @@ def plot_model_performance(df, output_dir, metrics_dir):
     print(f"Model performance plot saved to: {output_dir}")
 
 def plot_weather_conditions_analysis(df, output_dir):
-    """
-    绘制天气条件分析图，使用2013年1-12月数据，分析PM2.5_satellite、U(m/s)和RH(%)对PM2.5_diff的影响
-    """
     # 筛选2013年1-6月的数据
     df_filtered = df[(df['date'].dt.year == 2013) & (df['date'].dt.month <= 12)]
 
@@ -651,9 +630,6 @@ def plot_weather_conditions_analysis(df, output_dir):
     print(f"Weather conditions analysis plot saved to: {output_dir}")
 
 def plot_prediction_comparison(df, output_dir):
-    """
-    绘制预测结果对比图，使用2013年1-6月数据，在一张图上展示所有预测结果
-    """
     # 筛选2013年1-6月的数据
     df_filtered = df[(df['date'].dt.year == 2013) & (df['date'].dt.month <= 6)]
     
@@ -788,9 +764,6 @@ def plot_prediction_comparison(df, output_dir):
     print(f"Prediction comparison plots saved to: {output_dir}")
 
 def plot_time_series_decomposition(df, output_dir):
-    """
-    绘制时间序列分解图，分析PM2.5_satellite和PM2.5_diff的时间序列分解
-    """
     # 计算月度平均值
     monthly_avg_satellite = df.groupby(pd.to_datetime(df['date'])).agg({'PM2.5_satellite(µg/m³)':'mean'}).resample('M').mean()
     monthly_avg_diff = df.groupby(pd.to_datetime(df['date'])).agg({'PM2.5_diff(µg/m³)':'mean'}).resample('M').mean()
@@ -969,9 +942,6 @@ def plot_time_series_decomposition(df, output_dir):
     print(f"Time series decomposition plot saved to: {output_dir}")
 
 def plot_3d_waterfall(df, output_dir):
-    """
-    绘制站点、时间和 PM2.5 差值的 3D 瀑布图。
-    """
     # 按站点和年份计算PM2.5差值的平均值
     df_grouped = df.groupby(['id', pd.to_datetime(df['date']).dt.year])['PM2.5_diff(µg/m³)'].mean().reset_index()
     
