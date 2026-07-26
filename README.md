@@ -1,10 +1,10 @@
 # AirPollution-DA
 
-AirPollution-DA 是一个面向 PM2.5 多源数据对齐、偏差预测和可视分析的完整项目。项目包含数据预处理、模型训练、批量预测、统计图表生成和 Vite 前端展示。
+AirPollution-DA is an end-to-end project for multi-source PM2.5 data alignment, bias prediction, and visual analytics. It includes data preprocessing, model training, batch prediction, statistical chart generation, and a Vite-based frontend.
 
-## 获取项目
+## Clone the repository
 
-模型文件由 Git LFS 管理，首次克隆前请先安装 Git LFS：
+Model files are managed with Git LFS. Install Git LFS before cloning the repository for the first time:
 
 ```bash
 git lfs install
@@ -12,17 +12,17 @@ git clone https://github.com/lelewang1109/AirPollution-DA.git
 cd AirPollution-DA
 ```
 
-## 项目结构
+## Project structure
 
 ```text
 AirPollution-DA/
-├── frontend/                         # Vite 前端
+├── frontend/                         # Vite frontend
 │   ├── src/
 │   ├── .env.example
 │   ├── index.html
 │   ├── package.json
 │   └── vite.config.js
-└── backend/                          # 数据处理、训练、预测和结果
+└── backend/                          # Data processing, training, prediction, and results
     ├── src/
     ├── tests/
     ├── config/
@@ -32,9 +32,9 @@ AirPollution-DA/
     └── requirements.txt
 ```
 
-## 运行前端
+## Run the frontend
 
-需要 Node.js 20.19+ 或 22.12+：
+Node.js 20.19+ or 22.12+ is required:
 
 ```bash
 cd frontend
@@ -43,17 +43,17 @@ cp .env.example .env
 npm run dev
 ```
 
-如需显示 Mapbox 地图，请在 `frontend/.env` 中设置：
+To display the Mapbox map, set the following variable in `frontend/.env`:
 
 ```text
 VITE_MAPBOX_TOKEN=your_mapbox_public_access_token
 ```
 
-生产构建使用 `npm run build`。Vite 会直接读取 `backend/results/frontend/` 中的数据和可视化结果。
+Run `npm run build` to create a production build. Vite reads the data and visualization outputs directly from `backend/results/frontend/`.
 
-## 后端环境
+## Backend environment
 
-建议使用 Python 3.9 或 3.10：
+Python 3.9 or 3.10 is recommended:
 
 ```bash
 cd backend
@@ -62,11 +62,11 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-macOS 若加载 XGBoost 或 LightGBM 时提示缺少 `libomp.dylib`，请先运行 `brew install libomp`。
+On macOS, if XGBoost or LightGBM reports that `libomp.dylib` is missing, install it with `brew install libomp`.
 
-## 数据与模型流程
+## Data and model pipeline
 
-仓库已包含模型输入、训练完成的模型和前端结果。重新训练并发布结果时：
+The repository includes model inputs, trained models, and frontend-ready results. To retrain the models and publish new results, run:
 
 ```bash
 cd backend
@@ -75,7 +75,7 @@ python src/predict.py
 python src/generate_visualizations.py
 ```
 
-也可以分阶段运行：
+You can also run each stage separately:
 
 ```bash
 python src/run_pipeline.py prepare
@@ -83,21 +83,21 @@ python src/run_pipeline.py train
 python src/run_pipeline.py publish
 ```
 
-执行 `python src/run_pipeline.py all` 会依次运行全部流程；添加 `--dry-run` 可只查看执行顺序。
+Run `python src/run_pipeline.py all` to execute the complete pipeline in sequence. Add `--dry-run` to preview the execution order without running the stages.
 
-原始大体积数据不进入 Git。从原始数据开始处理时，请使用以下目录：
+Large raw datasets are not tracked by Git. To process data from the raw source files, use the following directory structure:
 
 ```text
 backend/data/raw/
-├── satellite/  # NetCDF 文件，文件名中包含 YYYYMMDD
-└── station/    # CN-Reanalysis-daily-YYYYMMDD00.csv，可包含子目录
+├── satellite/  # NetCDF files whose names contain YYYYMMDD
+└── station/    # CN-Reanalysis-daily-YYYYMMDD00.csv files; subdirectories are supported
 ```
 
-卫星数据至少包含 `lat`、`lon`、`PM2.5`；站点数据至少包含 `lat`、`lon`、`U(m/s)`、`V(m/s)`、`TEMP(K)`、`RH(%)`、`PSFC(Pa)` 和 `PM2.5(微克每立方米)`。
+Satellite data must contain at least `lat`, `lon`, and `PM2.5`. Station data must contain at least `lat`, `lon`, `U(m/s)`, `V(m/s)`, `TEMP(K)`, `RH(%)`, `PSFC(Pa)`, and the source field `PM2.5(微克每立方米)`.
 
-训练使用 7 个输入特征，分别构建 XGBoost、LightGBM、随机森林和深度学习模型，再通过 Ridge 回归融合。训练产物统一保存在 `backend/models/`，预测结果写入 `backend/results/frontend/data/final_predictions.csv`。
+Training uses seven input features to build XGBoost, LightGBM, random forest, and deep learning models, then combines their outputs with Ridge regression. Trained artifacts are stored in `backend/models/`, and predictions are written to `backend/results/frontend/data/final_predictions.csv`.
 
-## 验证
+## Validation
 
 ```bash
 cd backend
