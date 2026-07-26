@@ -1,6 +1,5 @@
 {
   "format_version": 1,
-  "method_reference": "AirQualityAnalysis/src/flow_0430/4_model.py and 5_predict.py",
   "task": "PM2.5 station-minus-satellite bias regression",
   "features": [
     "U(m/s)",

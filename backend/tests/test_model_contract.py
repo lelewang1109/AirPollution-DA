@@ -13,7 +13,17 @@ sys.path.insert(0, str(BACKEND_DIR / "src"))
 
 from model_architecture import EnhancedDeepModel  # noqa: E402
 from align_data import surrounding_pm25  # noqa: E402
-from model_config import FEATURE_COLUMNS, MODEL_FILENAMES, TARGET_COLUMN  # noqa: E402
+from model_config import (  # noqa: E402
+    BACKEND_DIR as CONFIG_BACKEND_DIR,
+    DEFAULT_EVALUATION_DIR,
+    DEFAULT_INPUT_PATH,
+    DEFAULT_MODEL_DIR,
+    DEFAULT_PREDICTION_PATH,
+    FEATURE_COLUMNS,
+    MODEL_FILENAMES,
+    TARGET_COLUMN,
+    absolute_path,
+)
 from model_preprocessing import preprocess_model_data  # noqa: E402
 
 
@@ -64,6 +74,17 @@ class ModelContractTest(unittest.TestCase):
             }
         )
         self.assertEqual(surrounding_pm25(31.5, 121.5, satellite), 25.0)
+
+    def test_runtime_paths_are_absolute(self):
+        paths = [
+            CONFIG_BACKEND_DIR,
+            DEFAULT_INPUT_PATH,
+            DEFAULT_MODEL_DIR,
+            DEFAULT_EVALUATION_DIR,
+            DEFAULT_PREDICTION_PATH,
+            absolute_path("data/model_input.csv"),
+        ]
+        self.assertTrue(all(path.is_absolute() for path in paths))
 
 
 if __name__ == "__main__":

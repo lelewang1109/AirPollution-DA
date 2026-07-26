@@ -1,5 +1,3 @@
-"""按阶段运行离线数据处理、训练和结果生成流程。"""
-
 import argparse
 import subprocess
 import sys

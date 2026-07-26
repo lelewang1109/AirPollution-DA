@@ -1,5 +1,3 @@
-"""训练和预测共用的模型契约。"""
-
 from pathlib import Path
 
 
@@ -39,15 +37,15 @@ COLUMN_ALIASES = {
 }
 
 
-def canonicalize_columns(data):
-    """返回使用统一建模列名的数据副本。"""
+def absolute_path(value):
+    return Path(value).expanduser().resolve()
 
+
+def canonicalize_columns(data):
     return data.rename(columns=COLUMN_ALIASES).copy()
 
 
 def require_columns(data, columns, source):
-    """在进入模型前给出明确的缺列错误。"""
-
     missing = [column for column in columns if column not in data.columns]
     if missing:
         raise ValueError(f"{source} 缺少模型所需字段：{missing}")

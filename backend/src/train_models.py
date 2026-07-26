@@ -17,7 +17,6 @@ import warnings
 import pickle
 import random
 from scipy.stats import randint, uniform
-from pathlib import Path
 
 from model_architecture import EnhancedDeepModel, PM25Dataset
 from model_config import (
@@ -28,6 +27,7 @@ from model_config import (
     FEATURE_COLUMNS,
     MODEL_FILENAMES,
     TARGET_COLUMN,
+    absolute_path,
 )
 from model_preprocessing import preprocess_model_data
 
@@ -466,11 +466,11 @@ def create_model_ensemble(
 
 def parse_args():
     parser = argparse.ArgumentParser(description="训练 PM2.5 偏差集成模型")
-    parser.add_argument("--input", type=Path, default=DEFAULT_INPUT_PATH, help="模型输入 CSV")
-    parser.add_argument("--model-dir", type=Path, default=DEFAULT_MODEL_DIR, help="模型输出目录")
+    parser.add_argument("--input", type=absolute_path, default=DEFAULT_INPUT_PATH, help="模型输入 CSV")
+    parser.add_argument("--model-dir", type=absolute_path, default=DEFAULT_MODEL_DIR, help="模型输出目录")
     parser.add_argument(
         "--evaluation-dir",
-        type=Path,
+        type=absolute_path,
         default=DEFAULT_EVALUATION_DIR,
         help="评估图和测试集预测输出目录",
     )
@@ -497,7 +497,6 @@ def validate_args(args):
 def save_manifest(model_dir, dl_params, seed):
     manifest = {
         "format_version": 1,
-        "method_reference": "AirQualityAnalysis/src/flow_0430/4_model.py and 5_predict.py",
         "task": "PM2.5 station-minus-satellite bias regression",
         "features": FEATURE_COLUMNS,
         "target": TARGET_COLUMN,

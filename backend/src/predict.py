@@ -1,9 +1,6 @@
-"""使用 flow_0430 训练得到的集成模型进行批量预测。"""
-
 import argparse
 import json
 import pickle
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -17,6 +14,7 @@ from model_config import (
     DEFAULT_PREDICTION_PATH,
     FEATURE_COLUMNS,
     MODEL_FILENAMES,
+    absolute_path,
 )
 from model_preprocessing import preprocess_model_data
 
@@ -43,7 +41,7 @@ def _load_pickle(path):
 
 
 def load_models_and_scaler(model_dir):
-    model_dir = Path(model_dir)
+    model_dir = absolute_path(model_dir)
     load_manifest(model_dir)
 
     required = [model_dir / filename for key, filename in MODEL_FILENAMES.items() if key != "manifest"]
@@ -122,9 +120,9 @@ def predict(data, base_models, meta_model, scaler, features=FEATURE_COLUMNS):
 
 def parse_args():
     parser = argparse.ArgumentParser(description="批量生成 PM2.5 偏差预测结果")
-    parser.add_argument("--input", type=Path, default=DEFAULT_INPUT_PATH, help="模型输入 CSV")
-    parser.add_argument("--model-dir", type=Path, default=DEFAULT_MODEL_DIR, help="模型文件目录")
-    parser.add_argument("--output", type=Path, default=DEFAULT_PREDICTION_PATH, help="预测结果 CSV")
+    parser.add_argument("--input", type=absolute_path, default=DEFAULT_INPUT_PATH, help="模型输入 CSV")
+    parser.add_argument("--model-dir", type=absolute_path, default=DEFAULT_MODEL_DIR, help="模型文件目录")
+    parser.add_argument("--output", type=absolute_path, default=DEFAULT_PREDICTION_PATH, help="预测结果 CSV")
     return parser.parse_args()
 
 
